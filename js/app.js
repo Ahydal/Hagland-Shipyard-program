@@ -2,7 +2,7 @@ import * as db from './db.js';
 import * as summary from './summary.js';
 import * as sync from './sync.js';
 
-const APP_VERSION = '3.15.3';
+const APP_VERSION = '3.16.0';
 
 /* ------------------------------------------------------------------ */
 /* Konstanter                                                          */
@@ -868,7 +868,7 @@ const VIEWS = {
                <div class="field grow"><label for="apiKey">API key</label><input id="apiKey" type="password" placeholder="sk-ant-…" autocomplete="off" spellcheck="false"></div>
                <button class="btn primary" data-action="save-key">${icon('key')} Save key</button>
              </div>`}
-        <p class="muted small">The key is stored only on this device and is not included in backups. When a report is written, the note text (not the photos) is sent to Anthropic. Each report costs less than USD 0.10.</p>
+        <p class="muted small">The key is stored only on this device and is not included in backups. When a report is written, the note text is sent to Anthropic. For the weekly report, reduced copies of up to 40 of the week's photos are also sent. A daily report costs less than USD 0.10, a weekly report usually USD 0.20–0.50.</p>
       </div>
 
       ${sync.canUseFolder() ? oneDriveCard(true) : await iphoneOneDriveCard()}
@@ -1165,7 +1165,7 @@ async function currentWeekNotes() {
   const sh = reportShip();
   const entries = (await Promise.all(weekDays(state.weekStart).map((d) => entriesFor(sh.id, d)))).flat()
     .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
-  return { text: summary.buildWeekNotes(mmWeekTitle(sh, state.weekStart), sh, entries), total: entries.length };
+  return { text: summary.buildWeekNotes(mmWeekTitle(sh, state.weekStart), sh, entries), total: entries.length, entries };
 }
 
 async function currentDayNotes() {
@@ -1176,6 +1176,24 @@ async function currentDayNotes() {
   const signOff = ['Kind regards,', state.settings.reportName, state.settings.reportTitle].filter(Boolean).join('\n');
   const label = `Daily report ${parseISODate(date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`;
   return { text: summary.buildDayNotes(label, sh, rows, entries, signOff), total: entries.length + rows.length };
+}
+
+/** Ukens bilder til Claude, nedskalert (maks 40, jevnt fordelt over uka). */
+async function weekPhotosForAi(entries, max = 40) {
+  const all = entries.flatMap((e) => (e.photoIds || []).map((id) => ({ id, e })));
+  const pick = all.length <= max ? all : Array.from({ length: max }, (_, i) => all[Math.floor((i * all.length) / max)]);
+  const out = [];
+  for (const { id, e } of pick) {
+    const rec = await db.get('photos', id);
+    if (!rec?.blob) continue; // ikke mottatt fra iPhone ennå
+    try {
+      const { img, url } = await loadImage(rec.blob);
+      const blob = await drawScaled(img, 1024, 0.7);
+      URL.revokeObjectURL(url);
+      out.push({ entry: e, data: await blobToB64(blob) });
+    } catch { /* bildet kan ikke leses – hopp over */ }
+  }
+  return out;
 }
 
 const notesFor = (kind) => (kind === 'day' ? currentDayNotes() : currentWeekNotes());
@@ -1189,14 +1207,14 @@ function debounce(fn, ms) {
 }
 
 async function generateAiSummary(kind = 'week') {
-  if (state.aiBusy) return;
+  if (state.aiBusy) return;  
   if (!summary.getApiKey()) {
     toast('Add an API key first');
     state.view = 'settings';
     render();
     return;
   }
-  const { text, total } = await notesFor(kind);
+  const { text, total, entries } = await notesFor(kind);
   if (!total) { toast(kind === 'day' ? 'Nothing recorded on this day' : 'No entries this week'); return; }
   const box = $('#summaryText');
   if (box?.value.trim() && !confirm('Replace the text currently in the field?')) return;
@@ -1204,7 +1222,8 @@ async function generateAiSummary(kind = 'week') {
   state.aiBusy = true;
   render();
   try {
-    const result = await summary.summarizeWithClaude(text, kind);
+    const photos = kind === 'week' ? await weekPhotosForAi(entries) : [];
+    const result = await summary.summarizeWithClaude(text, kind, photos);
     await db.put('meta', { key, text: result, updatedAt: Date.now() });
     toast(kind === 'day' ? 'Daily report ready' : 'Weekly report ready');
   } catch (err) {

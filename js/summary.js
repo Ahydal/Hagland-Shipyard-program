@@ -8,31 +8,40 @@ const KEY_STORAGE = 'tilsyn-anthropic-key';
 
 // Stilen følger Hagland sine rapporter i Marine Manager. Eksemplene er oppdiktede (ingen ekte navn).
 const WEEK_INSTRUCTIONS = `You help a site supervisor (owner's representative) at a shipyard write the weekly report for ONE newbuilding vessel.
-You receive the supervisor's short field notes for one week, written in Norwegian or English. Each note has a date, a time and, when given, a subcontractor/company and a location on board (section, frame, deck, room).
+You receive the supervisor's field notes for one week, written in Norwegian or English. Each note has a date, a time and, when given, a subcontractor/company and a location on board (section, frame, deck, room, equipment).
+Photos from the week may follow the notes. Each photo comes after a caption with the note it belongs to.
 
-Write a short, general summary of the week in English for the "Description" field of the weekly report in Marine Manager.
+Write the weekly summary in English for the "Description" field of the weekly report in Marine Manager.
+It is read by the owner's project management, who are not on site, so it must give a clear and complete picture of the vessel's status this week.
 
 Style - follow this structure and tone (the content below is only an invented example):
 
-Steel and outfitting: Erection of the aft sections continued and sections 120 and 121 were accepted by Class. Pipe and cable installation is progressing in the engine room.
+Steel and outfitting: Erection of the aft sections continued during the week. Sections 120 and 121 were welded, inspected and accepted by Class. Pipe and cable installation is progressing in the engine room, with main cable trays on the tank top now largely installed. Outfitting of the steering gear room has started.
 
-Hatch covers: Hatch covers Nos. 2 and 3 were pressure tested and accepted. Painting of the remaining covers is in progress.
+Hatch covers: Hatch covers Nos. 2 and 3 were pressure tested and accepted. Painting of the remaining covers is in progress, and No. 1 has received its first coat.
 
-Main Engine (ME): The main engine has been delivered and the foundation has received its first coat of paint.
+Main Engine (ME): The main engine was delivered and landed on its foundation. Alignment has not yet started. The foundation has received its first coat of paint.
 
-Findings: Surface preparation in several tanks did not meet the specification and has to be redone.
+Tanks and painting: Grinding and surface preparation continued in the double bottom tanks. Tank No. 4 DB SB was inspected by the paint supplier and the owner and rejected due to remaining rust and dust.
 
-Concerns: Progress remains behind schedule.
+Inspections: Class and the owner inspected sections 120 and 121 (accepted) and tank No. 4 DB SB (rejected).
+
+Findings: Surface preparation in tank No. 4 DB SB did not meet the specification and has to be redone before painting.
+
+Outstanding: Re-inspection of tank No. 4 DB SB, start of main engine alignment.
+
+Concerns: Progress in the tanks remains behind schedule.
 
 Rules:
-- Give a general overview of the whole week: main progress, important issues and what is outstanding. Do NOT go through the week day by day and do not mention dates or weekdays.
-- Keep it short and simple: about 4-7 short paragraphs and roughly 80-200 words in total. Leave out minor details and routine items.
+- Give a thorough overview of the week, grouped by area, system or trade: what was done, the status at the end of the week, problems found and what is outstanding. Do NOT go through the week day by day and do not mention dates or weekdays.
+- Be complete: every area or system with notes should be covered. Merge related notes into one paragraph. Usually 6-12 paragraphs and roughly 250-600 words, more if the week had a lot of activity. Leave out only trivial routine items.
+- Use the photos to understand the work and its condition: what stage it has reached, what is installed, the quality and any visible damage or defects. Add what the photos clearly show to the text, but only when it agrees with the notes. Never guess, and do not refer to the photos themselves (no "the photo shows").
 - Plain text only. No markdown, no bullets, no bold. Separate paragraphs with one blank line.
-- Start each paragraph with a short topic, area, section, equipment/system or subcontractor followed by a colon (e.g. "Main Engine (ME):", "Section 120:"). Merge related notes into one paragraph that states the status at the end of the week.
+- Start each paragraph with a short topic, area, section, equipment/system or subcontractor followed by a colon (e.g. "Main Engine (ME):", "Section 120:").
 - Notes marked [INSPECTION ...] are inspections with their result and who attended. Summarise them in an "Inspections:" paragraph (what was inspected, by whom, result). Rejected inspections and inspections accepted with comments also belong under "Findings:".
-- Add "Inspections:", "Findings:" and "Concerns:" paragraphs only when the notes support them.
+- Add "Inspections:", "Findings:", "Outstanding:" and "Concerns:" paragraphs only when the notes support them.
 - Formal, factual, full sentences with correct English shipbuilding terminology.
-- Do not add facts, numbers, names or judgements that are not in the notes. If there are no notes, write "No notes recorded this week."
+- Do not add facts, numbers, names or judgements that are not in the notes or clearly visible in the photos. If there are no notes, write "No notes recorded this week."
 - Output only the description text, with no title, greeting or closing remarks.`;
 
 const DAY_INSTRUCTIONS = `You help a site supervisor (owner's representative) at a shipyard write the daily report for ONE newbuilding vessel.
@@ -214,7 +223,7 @@ async function client() {
   return { Anthropic, c: new Anthropic({ apiKey, dangerouslyAllowBrowser: true, maxRetries: 2 }) };
 }
 
-async function ask({ system, content, maxTokens = 16000, refusalMsg }) {
+async function ask({ system, content, maxTokens = 16000, effort, refusalMsg }) {
   const { Anthropic, c } = await client();
   let response;
   try {
@@ -223,6 +232,7 @@ async function ask({ system, content, maxTokens = 16000, refusalMsg }) {
       max_tokens: maxTokens,
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
+      ...(effort && { output_config: { effort } }),
       system,
       messages: [{ role: 'user', content }],
     });
@@ -235,10 +245,24 @@ async function ask({ system, content, maxTokens = 16000, refusalMsg }) {
   return text;
 }
 
-export function summarizeWithClaude(notes, kind = 'week') {
+/**
+ * @param {string} notes
+ * @param {'week'|'day'} kind
+ * @param {{entry: object, data: string}[]} photos JPEG som base64, med notatet de hører til (bare uke)
+ */
+export function summarizeWithClaude(notes, kind = 'week', photos = []) {
+  const content = [{ type: 'text', text: notes }];
+  if (photos.length) {
+    content.push({ type: 'text', text: `Photos from the week (${photos.length}), each after the note it belongs to:` });
+    photos.forEach((p, i) => content.push(
+      { type: 'text', text: `Photo ${i + 1} – ${dayHeading(p.entry.date)} ${noteLine(p.entry).slice(2)}` },
+      { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: p.data } },
+    ));
+  }
   return ask({
     system: INSTRUCTIONS[kind],
-    content: notes,
+    content,
+    effort: kind === 'week' ? 'high' : undefined,
     refusalMsg: 'Claude could not write this report. Try “Copy for Claude app” instead.',
   });
 }
