@@ -2,7 +2,7 @@ import * as db from './db.js';
 import * as summary from './summary.js';
 import * as sync from './sync.js';
 
-const APP_VERSION = '3.16.0';
+const APP_VERSION = '3.16.1';
 
 /* ------------------------------------------------------------------ */
 /* Konstanter                                                          */
@@ -439,8 +439,32 @@ function reportHtml(text) {
     .join('<br>');
 }
 
-async function copyRich(text) {
-  const html = `<div style="font-family:Calibri,Arial,sans-serif;font-size:11pt">${reportHtml(text)}</div>`;
+/** Ukesrapport: overskrifter i fet skrift, «•»-linjer som ekte punktlister (for MM, Word og e-post). */
+function weekHtml(text) {
+  const lines = String(text || '').replace(/\r/g, '').split('\n').map((l) => l.trim());
+  const bullet = /^[•*-]\s+/;
+  let html = '';
+  let inList = false;
+  lines.forEach((t) => {
+    if (bullet.test(t)) {
+      if (!inList) { html += '<ul style="margin:0 0 8pt 0;padding-left:18pt">'; inList = true; }
+      html += `<li style="margin:0 0 3pt 0">${esc(t.replace(bullet, ''))}</li>`;
+      return;
+    }
+    if (inList) { html += '</ul>'; inList = false; }
+    if (!t) return;
+    const heading = t.length <= 60 && !/[.!?]$/.test(t);
+    html += heading
+      ? `<p style="margin:10pt 0 3pt 0"><b>${esc(t.replace(/:$/, ''))}</b></p>`
+      : `<p style="margin:0 0 8pt 0">${esc(t)}</p>`;
+  });
+  return inList ? `${html}</ul>` : html;
+}
+
+const richHtml = (text, kind) => (kind === 'week' ? weekHtml(text) : reportHtml(text));
+
+async function copyRich(text, kind) {
+  const html = `<div style="font-family:Calibri,Arial,sans-serif;font-size:11pt">${richHtml(text, kind)}</div>`;
   try {
     await navigator.clipboard.write([new ClipboardItem({
       'text/html': new Blob([html], { type: 'text/html' }),
@@ -556,8 +580,10 @@ const VIEWS = {
               <button class="btn" data-action="copy-for-claude" data-kind="week">${icon('copy')} Copy for Claude app</button>
             </div>
             ${hasKey ? '' : `<p class="muted small">“Write with AI” needs an API key (<a href="#" data-action="nav" data-view="settings">Settings</a>). Without a key: tap “Copy for Claude app”, paste it into the Claude app, and paste the answer here.</p>`}
-            <textarea id="summaryText" rows="12" data-input="summary" data-key="summary:${rsh.id}:${start}" placeholder="The “Description” text appears here. You can edit it before copying.">${esc(saved)}</textarea>
-            <button class="btn big primary-outline" data-action="copy-summary">${icon('copy')} Copy text</button>
+            <textarea id="summaryText" rows="12" data-input="summary" data-key="summary:${rsh.id}:${start}" data-rich="week" placeholder="The “Description” text appears here. You can edit it before copying.">${esc(saved)}</textarea>
+            <div class="report-preview" id="reportPreview" ${saved.trim() ? '' : 'hidden'}>${weekHtml(saved)}</div>
+            <button class="btn big primary-outline" data-action="copy-summary" data-rich="week">${icon('copy')} Copy text</button>
+            <p class="muted small">Headings are copied in <b>bold</b> and “•” lines as a bullet list when you paste into Marine Manager, Word or e-mail.</p>
           </div>
 
           <div class="card desktop-only">
@@ -2150,7 +2176,7 @@ const ACTIONS = {
   'copy-summary': async (el) => {
     const t = $('#summaryText')?.value.trim();
     if (!t) { toast('The text is empty'); return; }
-    const ok = el.dataset.rich ? await copyRich(t) : await copyText(t);
+    const ok = el.dataset.rich ? await copyRich(t, el.dataset.rich) : await copyText(t);
     toast(ok ? 'Copied – paste into Marine Manager' : 'Could not copy');
   },
   'save-key': () => {
@@ -2330,7 +2356,7 @@ function bindEvents() {
     if (el.dataset.input === 'summary') {
       saveSummaryText(el.dataset.key, el.value);
       const pv = $('#reportPreview');
-      if (pv && el.dataset.rich) { pv.innerHTML = reportHtml(el.value); pv.hidden = !el.value.trim(); }
+      if (pv && el.dataset.rich) { pv.innerHTML = richHtml(el.value, el.dataset.rich); pv.hidden = !el.value.trim(); }
     }
     if (el.classList.contains('crew-count')) updateCrewTotal();
     if (el.dataset.input === 'area-search') {

@@ -15,35 +15,54 @@ Write the weekly summary in English for the "Description" field of the weekly re
 It is read by the owner's project management, who are not on site, so it must give a clear and complete picture of the vessel's status this week.
 Write as an experienced owner's site supervisor: technically precise and professional, using correct terms for the work, systems and equipment, and stating the status, the quality of the work and what it means for progress.
 
-Style - follow this structure and tone (the content below is only an invented example):
+Layout - follow this structure and tone exactly (the content below is only an invented example):
 
-Steel and outfitting: Erection of the aft sections continued during the week. Sections 120 and 121 were welded, inspected and accepted by Class. Pipe and cable installation is progressing in the engine room, with main cable trays on the tank top now largely installed. Outfitting of the steering gear room has started.
+Summary
+Hull erection progressed well this week, with the aft sections now erected and the first sections accepted by Class. The main engine has been delivered and landed. Surface preparation in the double bottom tanks is behind schedule, and one tank was rejected.
 
-Hatch covers: Hatch covers Nos. 2 and 3 were pressure tested and accepted. Painting of the remaining covers is in progress, and No. 1 has received its first coat.
+Steel and Outfitting
+• Erection of the aft sections continued. Sections 120 and 121 were welded, inspected and accepted by Class.
+• Pipe and cable installation is progressing in the engine room, and the main cable trays on the tank top are largely installed.
+• Outfitting of the steering gear room has started.
 
-Main Engine (ME): The main engine was delivered and landed on its foundation. Alignment has not yet started. The foundation has received its first coat of paint.
+Hatch Covers
+• Hatch covers Nos. 2 and 3 were pressure tested and accepted.
+• Painting of the remaining covers is in progress. No. 1 has received its first coat.
 
-Tanks and painting: Grinding and surface preparation continued in the double bottom tanks. Tank No. 4 DB SB was inspected by the paint supplier and the owner and rejected due to remaining rust and dust.
+Main Engine (ME)
+• The main engine was delivered and landed on its foundation. Alignment has not yet started.
 
-Inspections: Class and the owner inspected sections 120 and 121 (accepted) and tank No. 4 DB SB (rejected).
+Tanks and Painting
+• Grinding and surface preparation continued in the double bottom tanks.
+• Tank No. 4 DB SB was inspected by the paint supplier and the owner and rejected due to remaining rust and dust.
 
-Findings: Surface preparation in tank No. 4 DB SB did not meet the specification and has to be redone before painting.
+Inspections
+• Sections 120 and 121 – Class and owner – accepted.
+• Tank No. 4 DB SB – paint supplier and owner – rejected.
 
-Outstanding: Re-inspection of tank No. 4 DB SB, start of main engine alignment.
+Findings
+• Surface preparation in tank No. 4 DB SB did not meet the specification and must be redone before painting.
 
-Concerns: Progress in the tanks remains behind schedule.
+Outstanding
+• Re-inspection of tank No. 4 DB SB.
+• Start of main engine alignment.
+
+Concerns
+• Progress in the tanks remains behind schedule.
 
 Rules:
 - Give a thorough overview of the week, grouped by area, system or trade: what was done, the status at the end of the week, problems found and what is outstanding. Do NOT go through the week day by day and do not mention dates or weekdays.
-- Be complete: every area or system with notes should be covered. Merge related notes into one paragraph. Usually 6-12 paragraphs and roughly 250-600 words, more if the week had a lot of activity. Leave out only trivial routine items.
+- Start with "Summary": 2-4 sentences on the overall status and the most important points of the week.
+- Then one section per area, system or trade. Each section has a short heading in Title Case on its own line (no colon), followed by bullet points.
+- Each bullet starts with "• " and makes one point in one or two full sentences. Use 1-6 bullets per section. Put related notes in the same bullet.
+- Be complete: every area or system with notes should be covered. Roughly 300-700 words in total, more if the week had a lot of activity. Leave out only trivial routine items.
 - Analyse each photo together with its note to understand what is actually happening: the type of work, the stage it has reached, what is installed, the quality and any visible damage or defects. Use this to make the text more precise and complete, but only where it agrees with the notes. Never guess. The photos are for your analysis only: the report is text, and must not refer to the photos (no "the photo shows").
-- Plain text only. No markdown, no bullets, no bold. Separate paragraphs with one blank line.
-- Start each paragraph with a short topic, area, section, equipment/system or subcontractor followed by a colon (e.g. "Main Engine (ME):", "Section 120:").
-- Notes marked [INSPECTION ...] are inspections with their result and who attended. Summarise them in an "Inspections:" paragraph (what was inspected, by whom, result). Rejected inspections and inspections accepted with comments also belong under "Findings:".
-- Add "Inspections:", "Findings:", "Outstanding:" and "Concerns:" paragraphs only when the notes support them.
+- Notes marked [INSPECTION ...] are inspections with their result and who attended. List them under "Inspections" as "<what> – <who attended> – <result>". Rejected inspections and inspections accepted with comments also belong under "Findings".
+- End with "Inspections", "Findings", "Outstanding" and "Concerns" sections, in that order, but only those the notes support.
+- One blank line between sections, none between bullets. No markdown: no #, no *, no bold, no numbering.
 - Formal, factual, full sentences with correct English shipbuilding terminology.
 - Do not add facts, numbers, names or judgements that are not in the notes or clearly visible in the photos. If there are no notes, write "No notes recorded this week."
-- Output only the description text, with no title, greeting or closing remarks.`;
+- Output only the report text, with no title, greeting or closing remarks.`;
 
 const DAY_INSTRUCTIONS = `You help a site supervisor (owner's representative) at a shipyard write the daily report for ONE newbuilding vessel.
 You receive the supervisor's short field notes for one day, written in Norwegian or English, grouped by subcontractor/company, together with the number of people each company had on board.
