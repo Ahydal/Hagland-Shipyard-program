@@ -63,7 +63,8 @@ ellers Deck, ellers Section. `DB1 PS`, `db1 ps` og `DB 1 PS` havner i samme mapp
 
 **Rapporter til Marine Manager** (lages per skip, på engelsk):
 - **Daily report:** «Good afternoon», så «<Firma> – N people on board» med korte setninger, og til slutt signatur. Navn og stilling legger du inn under Settings → Reports.
-- **Weekly report** (fanen «Week»): en kort, generell oppsummering av uka (ikke dag for dag) til «Description»-feltet i MM, og ferdig tittel, for eksempel «NB 853. Week 47 (Nov 16, 2026 - Nov 22, 2026)».
+- **Weekly report** (fanen «Week»): en utfyllende oppsummering av uka per område eller fag til «Description»-feltet i MM. Den er ikke dag for dag, og har avsnitt for status, funn, utestående og bekymringer. Du får også ferdig tittel, for eksempel «NB 853. Week 47 (Nov 16, 2026 - Nov 22, 2026)».
+  Med «Write with AI» sendes også opptil 40 av ukens bilder i lav oppløsning, sammen med notatet hvert bilde hører til, så Claude ser hva som skjer. Det koster vanligvis USD 0.20–0.50 per uke.
 - Trykk **«Write with AI»** (krever API-nøkkel) eller **«Copy for Claude app»**, og så **«Copy text»**.
 
 Se [PLAN.md](PLAN.md) for detaljer og videre planer.
