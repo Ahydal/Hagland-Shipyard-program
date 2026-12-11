@@ -2,7 +2,7 @@ import * as db from './db.js';
 import * as summary from './summary.js';
 import * as sync from './sync.js';
 
-const APP_VERSION = '3.16.1';
+const APP_VERSION = '3.17.0';
 
 /* ------------------------------------------------------------------ */
 /* Konstanter                                                          */
@@ -56,6 +56,7 @@ const ICON_PATHS = {
   users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
   report: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>',
   minus: '<line x1="5" y1="12" x2="19" y2="12"/>',
+  tank: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3"/>',
   map: '<polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/>',
   plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
   list: '<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>',
@@ -303,6 +304,7 @@ function renderTopbar() {
       <button class="${state.view === 'photos' ? 'on' : ''}" data-action="nav" data-view="photos">${icon('image')} Photos</button>
       <button class="${state.view === 'inspections' ? 'on' : ''}" data-action="nav" data-view="inspections">${icon('check')} Inspections</button>
       <button class="${state.view === 'drawings' ? 'on' : ''}" data-action="nav" data-view="drawings">${icon('map')} Drawings</button>
+      <a href="tanks/index.html">${icon('tank')} Tanks</a>
     </nav>`;
   const gear = `<button class="icon-btn" data-action="nav" data-view="settings" aria-label="Settings">${icon('gear')}</button>`;
   if (['week', 'dayreport', 'photos', 'inspections', 'drawings'].includes(state.view)) {
@@ -761,6 +763,8 @@ const VIEWS = {
         <div class="chips">${state.settings.ships.map((x) => `<button class="chip-f ${x.id === sh.id ? 'on' : ''}" data-action="draw-ship" data-ship="${x.id}">${esc(x.name)}</button>`).join('')}</div>
         <label class="btn primary">${icon('plus')} Add drawing<input type="file" accept="application/pdf,.pdf,image/*" multiple data-change="add-drawing" data-ship="${sh.id}" hidden></label>
       </div>
+      <a class="card tanks-link" href="tanks/index.html">${icon('tank')}<span><b>Tank inspections</b>
+        <small class="muted">Tank plan, 3D model, inspection status per tank and stage, punch list and reports</small></span>${icon('right')}</a>
       <div class="card">
         <h2>${icon('map')} Drawings · ${esc(sh.name)}</h2>
         ${list.length ? `<div class="draw-list">${list.map((d) => `
