@@ -2,6 +2,7 @@
 //  iPhone → «Send til OneDrive» deler en pakkefil via del-menyen («Arkiver i Filer» → OneDrive/Tilsynsdagbok/Innboks).
 //  PC     → appen har tilgang til OneDrive-mappa på disken (File System Access API i Chrome/Edge),
 //           leser inn pakkene fra Innboks, og skriver bilder + Word-dagbok sortert per skip og dag.
+import * as tanks from './tanks.js';
 import * as db from './db.js';
 
 const DOCX_URL = 'https://cdn.jsdelivr.net/npm/docx@9.15.1/+esm';
@@ -74,14 +75,16 @@ export const allCrew = async () => (await db.getAll('meta')).filter(isCrew);
 export async function pendingCount() {
   const entries = await db.getAll('entries');
   const crew = (await allCrew()).filter(isUnsent);
-  return entries.filter(isUnsent).length + crew.length + (await getTombstones()).filter((t) => !t.sentAt).length;
+  return entries.filter(isUnsent).length + crew.length + (await getTombstones()).filter((t) => !t.sentAt).length
+    + (await tanks.tankSendState() === 'unsent' ? 1 : 0);
 }
 
 /** Sendt, men ikke bekreftet av PC-en ennå. Tas automatisk med i neste sending. */
 export async function unconfirmedCount() {
   const entries = (await db.getAll('entries')).filter((e) => !isUnsent(e) && isUnconfirmed(e));
   const crew = (await allCrew()).filter((c) => !isUnsent(c) && isUnconfirmed(c));
-  return entries.length + crew.length + (await getTombstones()).filter((t) => t.sentAt).length;
+  return entries.length + crew.length + (await getTombstones()).filter((t) => t.sentAt).length
+    + (await tanks.tankSendState() === 'unconfirmed' ? 1 : 0);
 }
 
 /**
@@ -95,7 +98,10 @@ export async function buildBundle(settings) {
   const entries = (await db.getAll('entries')).filter(isUnconfirmed);
   const tombstones = await getTombstones();
   const crew = (await allCrew()).filter(isUnconfirmed);
-  const fresh = entries.filter(isUnsent).length + crew.filter(isUnsent).length + tombstones.filter((t) => !t.sentAt).length;
+  const tankState = await tanks.tankSendState();
+  const tankData = tankState ? await tanks.readTankState() : null;
+  const fresh = entries.filter(isUnsent).length + crew.filter(isUnsent).length + tombstones.filter((t) => !t.sentAt).length
+    + (tankState === 'unsent' ? 1 : 0);
   const clean = (e) => { const { sentAt, confirmedAt, photosSentAt, ...x } = e; return x; };
 
   // Bilder: alltid for nye/endrede registreringer. For det som er sendt før men ikke bekreftet,
@@ -125,12 +131,15 @@ export async function buildBundle(settings) {
     groups[groups.length - 1].push(ph);
     size += ph.json.length;
   }
+  const parts = groups.length + (tankData ? 1 : 0);
   const texts = groups.map((list, i) => {
     const ents = i === 0 ? [...byId.values()] : [...new Set(list.map((x) => x.entryId))].map((id) => byId.get(id));
-    const head = { app: 'tilsynsdagbok', version: 3, kind: 'send', createdAt, part: i + 1, parts: groups.length };
+    const head = { app: 'tilsynsdagbok', version: 3, kind: 'send', createdAt, part: i + 1, parts };
     const extra = i === 0 ? `"settings":${JSON.stringify(sharedSettings(settings))},"tombstones":${JSON.stringify(tombstones.map(({ sentAt, ...t }) => t))},"crew":${JSON.stringify(crew.map((c) => clean(c)))},` : '';
     return `${JSON.stringify(head).slice(0, -1)},${extra}"entries":${JSON.stringify(ents)},"photos":[${list.map((x) => x.json).join(',')}]}`;
   });
+  // Tankdata (tank-appen) som egen del. shortcut: sendes hele, også vedlegg – store vedlegg gir en stor del
+  if (tankData) texts.push(JSON.stringify({ app: 'tilsynsdagbok', version: 3, kind: 'send', createdAt, part: parts, parts, entries: [], photos: [], tanks: tankData }));
 
   const d = new Date(createdAt);
   const p2 = (n) => String(n).padStart(2, '0');
@@ -144,7 +153,8 @@ export async function buildBundle(settings) {
     tombstoneIds: tombstones.map((t) => t.id),
     crewKeys: crew.map((c) => c.key),
     photoEntryIds,
-    count: entries.length + tombstones.length + crew.length,
+    tanksSavedAt: tankData?.savedAt || 0,
+    count: entries.length + tombstones.length + crew.length + (tankData ? 1 : 0),
     fresh,
   };
 }
@@ -168,6 +178,7 @@ export async function markSent(bundle) {
   // Slettinger beholdes til PC-en har bekreftet dem, men merkes som sendt
   const list = (await getTombstones()).map((t) => (bundle.tombstoneIds.includes(t.id) ? { ...t, sentAt: bundle.createdAt } : t));
   await db.put('meta', { key: 'tombstones', list });
+  if (bundle.tanksSavedAt) await tanks.markTanksSent(bundle.tanksSavedAt);
   await db.put('meta', { key: 'lastSent', at: bundle.createdAt });
 }
 
@@ -288,6 +299,11 @@ export async function applyBundle(data, settings, { markSent = false } = {}) {
   if (s?.parties && (s.partiesUpdatedAt || 0) > (settings.partiesUpdatedAt || 0)) {
     settings.parties = s.parties;
     settings.partiesUpdatedAt = s.partiesUpdatedAt;
+  }
+  // Tankdata: slås sammen per inspeksjon, og blir inspeksjoner i dagboken
+  if (data.tanks?.ships) {
+    if (await tanks.applyTankState(data.tanks)) changed++;
+    changed += (await tanks.syncTankEntries(settings)).changed;
   }
   return changed;
 }
@@ -643,7 +659,9 @@ async function writeSnapshot(root, settings) {
   const missing = await missingPhotoIds();
   const todos = await db.get('meta', 'todos');
   const texts = await allTexts();
+  const tankData = await tanks.readTankState().catch(() => null);
   const sig = [
+    `tanks:${tankData?.savedAt || 0}`,
     `missing:${missing.length}`,
     `todos:${todos?.updatedAt || 0}`,
     texts.map((t) => `${t.key}:${t.updatedAt || 0}`).sort().join(','),
@@ -661,6 +679,7 @@ async function writeSnapshot(root, settings) {
     `"todos":${JSON.stringify(todos || null)},"texts":${JSON.stringify(texts)},`,
     `"entries":${JSON.stringify(entries.map(({ sentAt, confirmedAt, photosSentAt, ...e }) => e))},`,
     `"crew":${JSON.stringify(crew.map(({ sentAt, confirmedAt, ...c }) => c))},`,
+    `"tanks":${JSON.stringify(tankData?.ships?.length ? tankData : null)},`,
     `"tombstones":${JSON.stringify(tombstones)},"photos":[`,
   ];
   let first = true;
