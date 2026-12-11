@@ -1,6 +1,6 @@
 // Service worker: gjør at appen virker uten nett (f.eks. inne i skroget).
 // Øk versjonen når filene endres, så hentes ny versjon ved neste oppstart.
-const CACHE = 'tilsynsdagbok-v3.18.0';
+const CACHE = 'tilsynsdagbok-v3.18.1';
 const TANKS = 'tanks-page'; // tanks/index.html er stor: hentes én gang, oppdateres i bakgrunnen
 const ASSETS = [
   './',
