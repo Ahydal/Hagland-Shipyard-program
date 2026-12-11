@@ -1,8 +1,9 @@
+import * as tanks from './tanks.js';
 import * as db from './db.js';
 import * as summary from './summary.js';
 import * as sync from './sync.js';
 
-const APP_VERSION = '3.17.0';
+const APP_VERSION = '3.18.0';
 
 /* ------------------------------------------------------------------ */
 /* Konstanter                                                          */
@@ -719,6 +720,8 @@ const VIEWS = {
           ${ships.map((x) => `<button class="chip-f ${x.id === state.inspShip ? 'on' : ''}" data-action="insp-ship" data-ship="${x.id}">${esc(x.name)}</button>`).join('')}
         </div>
       </div>
+      ${state.tankUnlinked?.length ? `<p class="warn">⚠️ Tank inspections for ${state.tankUnlinked.map((n) => `“${esc(n)}”`).join(', ')} are not shown here:
+        the vessel name in Tanks must match a vessel here (${ships.map((x) => esc(x.name)).join(', ')}). Rename it under <a href="tanks/index.html">Tanks</a> → Settings → Manage vessels.</p>` : ''}
 
       <div class="insp-tiles">
         ${tile('all', 'Inspections', all.length)}
@@ -1912,7 +1915,8 @@ async function exportBackup() {
   toast('Creating backup …');
   const [meta, entries, photoKeys] = await Promise.all([db.getAll('meta'), db.getAll('entries'), db.getAllKeys('photos')]);
   const parts = [`{"app":"tilsynsdagbok","version":2,"exportedAt":${JSON.stringify(new Date().toISOString())},`,
-    `"meta":${JSON.stringify(meta)},"entries":${JSON.stringify(entries)},"photos":[`];
+    `"meta":${JSON.stringify(meta)},"entries":${JSON.stringify(entries)},`,
+    `"tanks":${JSON.stringify(await tanks.readTankState().catch(() => null))},"photos":[`];
   let first = true;
   for (const id of photoKeys) {
     const p = await db.get('photos', id);
@@ -2450,6 +2454,11 @@ async function init() {
     await sync.resetPhotoResend().catch(() => {});
   }
   if (isDesktop()) state.view = 'week'; // PC: start på ukeoversikten
+  // Lenker fra tank-siden: ../#week, ../#inspections …
+  const fromHash = location.hash.slice(1);
+  if (VIEWS[fromHash]) { state.view = fromHash; history.replaceState(null, '', location.pathname); }
+  // Tankinspeksjoner -> inspeksjoner i dagboken (før første visning)
+  try { state.tankUnlinked = (await tanks.syncTankEntries(state.settings)).unlinked; } catch (err) { console.error(err); }
   bindEvents();
   await render();
 

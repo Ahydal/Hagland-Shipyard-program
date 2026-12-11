@@ -49,9 +49,12 @@ I «Photos» på PC kan du likevel gruppere på **Room / tank · Section · Equi
 så ingenting går tapt hvis en fil aldri kom fram til OneDrive. Tips: åpne OneDrive-appen et øyeblikk etter at du har sendt.
 
 **Tankinspeksjoner (Tank Inspection Manager):** fanen **«Tanks»** på PC, og kortet **«Tank inspections»** øverst på Drawings-siden på iPhone.
-Den har tankplan og 3D-modell, status per tank og inspeksjonsstadium, punch list, og rapporter som PDF og Excel. Knappen **«‹ Site Diary»** tar deg tilbake.
+Den har tankplan og 3D-modell, status per tank og inspeksjonsstadium, punch list, og rapporter som PDF og Excel. Menylinjen øverst tar deg til de andre fanene (Week, Diary, Daily report, Photos, Inspections, Drawings).
 Siden ligger i `tanks/index.html` og virker uten nett når appen har vært åpnet én gang med nett.
-Tankdataene lagres bare på enheten, i en egen database. De synkes ikke og er ikke med i Site Diary-backup, så ta backup under Tanks → Settings → Backup & restore.
+Hver tankinspeksjon blir også en inspeksjon i dagboken, med tanken som «Room / tank», og kommer med i Inspections og i dags- og ukerapporten.
+Fartøyet i Tanks må hete det samme som skipet i Site Diary (f.eks. `NB852`). Ellers vises en advarsel under Inspections, og inspeksjonene havner ikke i dagboken.
+Tankdataene synkes med OneDrive sammen med resten: iPhone sender dem med «Send to OneDrive», og PC-en legger dem i «From PC»-fila. Slettede inspeksjoner slettes også på den andre enheten.
+Tankdataene er med i Site Diary-backup.
 Merk: tankplanen og 3D-modellen ligger i det offentlige repoet.
 
 **Tegninger (GA plan, tank plan …):** fanen **«Drawings»** på PC, og kart-knappen øverst på iPhone. Trykk **«Add drawing»** og velg PDF eller bilde
